@@ -18,7 +18,7 @@ class LocalMenuTests(unittest.TestCase):
     @patch("app.main.check_environment", return_value=[])
     @patch("app.main.process_local_file")
     @patch("app.main.select_local_file", return_value=Path("sample.wav"))
-    @patch("builtins.input", side_effect=["5", "test", "6"])
+    @patch("builtins.input", side_effect=["5", "test", "", "6"])
     def test_selection_dispatches_to_local_pipeline(self, _input, _select, process, _diagnostics):
         self.assertEqual(menu(), 0)
         self.assertEqual(process.call_args.args[1:], (Path("sample.wav"), "test"))
@@ -26,7 +26,7 @@ class LocalMenuTests(unittest.TestCase):
     @patch("app.main.check_environment", return_value=[])
     @patch("app.main.process_local_file")
     @patch("app.main.select_local_file", return_value=None)
-    @patch("builtins.input", side_effect=["5", "6"])
+    @patch("builtins.input", side_effect=["5", "", "6"])
     def test_cancel_returns_to_menu(self, _input, _select, process, _diagnostics):
         self.assertEqual(menu(), 0)
         process.assert_not_called()
