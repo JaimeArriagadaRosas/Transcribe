@@ -42,7 +42,7 @@ TXT + SRT + VTT
 6) Salir
 ```
 
-Para fuentes en línea se solicita una URL y un nombre para la transcripción. Para archivos locales se abre un selector de archivos y se solicita el nombre después de elegir el medio.
+Para Zoom, YouTube, TikTok e Instagram se solicita una URL y aparece `Nombre de la transcripción (Enter para nombre automático)`. Escribe un nombre personalizado o pulsa Enter para usar el título del contenido. Para archivos locales, el nombre sigue siendo obligatorio después de elegir el medio.
 
 ## Zoom
 
@@ -214,7 +214,7 @@ audio.mp3
 metadata.json
 ```
 
-El nombre solicitado al iniciar el trabajo se utiliza como base para los archivos de transcripción. En Instagram también determina el nombre de la carpeta (`NNN_instagram_<NOMBRE>`), en lugar del título automático de la publicación. El título original permanece en `metadata.json`. Los caracteres no válidos para nombres de archivo se reemplazan automáticamente. Las carpetas de trabajos completados anteriormente no se renombran.
+El nombre personalizado o automático determina tanto la carpeta (`NNN_<proveedor>_<NOMBRE>`) como los archivos TXT, SRT y VTT. Si no hay un título utilizable, el modo automático usa el identificador del contenido o, en su defecto, el número del trabajo. El título original permanece en `metadata.json`, separado de la modalidad y el nombre resuelto. Se normalizan los caracteres y nombres no válidos en Windows, y se reserva espacio para sufijos `_01`, `_02`, etc. en publicaciones con varios videos. Los trabajos nuevos conservan su decisión de nombre al reanudarse; las carpetas de trabajos ya completados no se renombran.
 
 El archivo global:
 
