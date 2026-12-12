@@ -26,7 +26,7 @@ class NamingMenuTests(unittest.TestCase):
             with self.subTest(provider=provider), \
                  patch("app.main.check_environment", return_value=[]), \
                  patch("app.main.process_url") as process, \
-                 patch("builtins.input", side_effect=[str(option), url, "", "6"]) as read:
+                 patch("builtins.input", side_effect=[str(option), url, "", "", "6"]) as read:
                 self.assertEqual(menu(), 0)
                 self.assertEqual(process.call_args.args[1:], (provider, url, ""))
                 self.assertIn("Enter para nombre automático", read.call_args_list[2].args[0])
@@ -35,7 +35,7 @@ class NamingMenuTests(unittest.TestCase):
         with patch("app.main.check_environment", return_value=[]), \
              patch("app.main.select_local_file", return_value=Path("sample.wav")), \
              patch("app.main.process_local_file") as process, \
-             patch("builtins.input", side_effect=["5", "", "  ", "Mi audio", "6"]):
+             patch("builtins.input", side_effect=["5", "", "  ", "Mi audio", "", "6"]):
             self.assertEqual(menu(), 0)
             self.assertEqual(process.call_args.args[1:], (Path("sample.wav"), "Mi audio"))
         with self.assertRaisesRegex(ValueError, "obligatorio"):
