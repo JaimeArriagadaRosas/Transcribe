@@ -1,11 +1,22 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 from app.core.pipeline import process_local_file, process_url
 from app.core.local_media import select_local_file
 from app.core.diagnostics import check_environment
+
+
+def _clear_console() -> None:
+    # Do not emit clear-screen commands into redirected output or test logs.
+    if sys.stdout.isatty():
+        os.system("cls" if os.name == "nt" else "clear")
+
+
+def _wait_to_continue() -> None:
+    input("\nPresiona Enter para continuar...")
 
 
 def _root() -> Path:
@@ -31,12 +42,14 @@ def _read_transcription_name(allow_automatic: bool = False) -> str:
 
 def _process(provider: str) -> None:
     print(f"\n---------------- {provider.upper()} ----------------")
-    url = _read_url("Pega la URL: ")
-    transcription_name = _read_transcription_name(allow_automatic=True)
     try:
+        url = _read_url("Pega la URL: ")
+        transcription_name = _read_transcription_name(allow_automatic=True)
         process_url(_root(), provider, url, transcription_name)
+    except EOFError:
+        raise
     except KeyboardInterrupt:
-        print("\nInterrumpido. El trabajo queda guardado para reanudarlo.")
+        print("\nInterrumpido. Si se inició el trabajo, queda guardado para reanudarlo.")
     except Exception as exc:
         print(f"\n[ERROR] {exc}")
 
@@ -51,6 +64,8 @@ def _process_local() -> None:
         print(f"Archivo: {source.name}")
         transcription_name = _read_transcription_name()
         process_local_file(_root(), source, transcription_name)
+    except EOFError:
+        raise
     except KeyboardInterrupt:
         print("\nInterrumpido. Si se inició el trabajo, queda guardado para reanudarlo.")
     except Exception as exc:
@@ -59,12 +74,14 @@ def _process_local() -> None:
 
 def menu() -> int:
     warnings = check_environment(_root())
-    if warnings:
-        print("\nComprobación del entorno:")
-        for warning in warnings:
-            print(f"[AVISO] {warning}")
     options = {"1": "zoom", "2": "youtube", "3": "tiktok", "4": "instagram"}
+    invalid_choice = False
     while True:
+        _clear_console()
+        if warnings:
+            print("Comprobación del entorno:")
+            for warning in warnings:
+                print(f"[AVISO] {warning}")
         print("\n========================================")
         print("               TRANSCRIBE")
         print("========================================")
@@ -74,15 +91,20 @@ def menu() -> int:
         print("4) Instagram")
         print("5) Archivo local")
         print("6) Salir")
+        if invalid_choice:
+            print("\nOpción inválida.")
         choice = input("\nSelecciona una opción (1-6): ").strip()
-        if choice in options:
-            _process(options[choice])
-        elif choice == "5":
-            _process_local()
-        elif choice == "6":
+        if choice == "6":
             return 0
+        invalid_choice = choice not in options and choice != "5"
+        if invalid_choice:
+            continue
+        _clear_console()
+        if choice == "5":
+            _process_local()
         else:
-            print("Opción inválida.")
+            _process(options[choice])
+        _wait_to_continue()
 
 
 def main() -> int:
