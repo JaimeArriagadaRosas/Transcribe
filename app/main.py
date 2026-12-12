@@ -3,7 +3,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from app.core.pipeline import process_url
+from app.core.pipeline import process_local_file, process_url
+from app.core.local_media import select_local_file
 from app.core.diagnostics import check_environment
 
 
@@ -38,6 +39,22 @@ def _process(provider: str) -> None:
         print(f"\n[ERROR] {exc}")
 
 
+def _process_local() -> None:
+    print("\n---------------- ARCHIVO LOCAL ----------------")
+    try:
+        source = select_local_file()
+        if source is None:
+            print("Selección cancelada.")
+            return
+        print(f"Archivo: {source.name}")
+        transcription_name = _read_transcription_name()
+        process_local_file(_root(), source, transcription_name)
+    except KeyboardInterrupt:
+        print("\nInterrumpido. Si se inició el trabajo, queda guardado para reanudarlo.")
+    except Exception as exc:
+        print(f"\n[ERROR] {exc}")
+
+
 def menu() -> int:
     warnings = check_environment(_root())
     if warnings:
@@ -53,11 +70,14 @@ def menu() -> int:
         print("2) YouTube")
         print("3) TikTok")
         print("4) Instagram")
-        print("5) Salir")
-        choice = input("\nSelecciona una opción (1-5): ").strip()
+        print("5) Archivo local")
+        print("6) Salir")
+        choice = input("\nSelecciona una opción (1-6): ").strip()
         if choice in options:
             _process(options[choice])
         elif choice == "5":
+            _process_local()
+        elif choice == "6":
             return 0
         else:
             print("Opción inválida.")
