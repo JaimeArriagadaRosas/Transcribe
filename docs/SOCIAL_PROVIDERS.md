@@ -6,7 +6,7 @@ Los dos proveedores utilizan el mismo entorno virtual y motor `faster-whisper` d
 .venv\Scripts\python.exe -m pip install -U "yt-dlp[default]"
 ```
 
-Ejecuta `transcribe.cmd`, selecciona **3) TikTok** o **4) Instagram**, pega un enlace y escribe un nombre.
+Ejecuta `transcribe.cmd`, selecciona **3) TikTok** o **4) Instagram**, pega un enlace y escribe un nombre personalizado o pulsa Enter para usar el título automático. El nombre elegido se utiliza en la carpeta y las transcripciones; el título de origen se conserva en la metadata.
 
 ## TikTok
 
