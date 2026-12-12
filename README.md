@@ -1,17 +1,18 @@
 # Transcribe
 
-Transcribe es una aplicación local para **descargar y transcribir contenido al que el usuario ya tiene acceso** desde Zoom y YouTube.
+Transcribe es una aplicación local para **descargar y transcribir contenido al que el usuario ya tiene acceso** desde Zoom, YouTube, TikTok e Instagram, y transcribir archivos locales.
 
 - **Zoom:** grabaciones públicas o institucionales, reutilizando sesiones locales autorizadas cuando la grabación requiere autenticación.
 - **YouTube:** videos públicos y, cuando sea necesario, acceso mediante una sesión local autorizada.
 - **TikTok:** videos públicos y enlaces compartidos, con sesión autorizada cuando corresponda.
 - **Instagram:** Reels, publicaciones y videos de historias accesibles; admite varios videos de una publicación.
+- **Archivo local:** selecciona un video o audio existente con el diálogo de archivos de Windows, sin descarga.
 - **Transcripción local:** genera archivos TXT, SRT y VTT con `faster-whisper`.
 - **Reanudación:** conserva el estado de los trabajos para evitar repetir descargas o continuar procesos interrumpidos.
 
 ## Flujo de trabajo
 
-Ambos proveedores utilizan el mismo pipeline:
+Los proveedores en línea y los archivos locales comparten el mismo procesamiento de audio y transcripción:
 
 ```text
 URL
@@ -37,10 +38,11 @@ TXT + SRT + VTT
 2) YouTube
 3) TikTok
 4) Instagram
-5) Salir
+5) Archivo local
+6) Salir
 ```
 
-Después de seleccionar una fuente, el programa solicita la URL y un nombre para la transcripción.
+Para fuentes en línea se solicita una URL y un nombre para la transcripción. Para archivos locales se abre un selector de archivos y se solicita el nombre después de elegir el medio.
 
 ## Zoom
 
@@ -83,6 +85,17 @@ La descarga limita el video a una altura máxima configurable, por defecto **720
 
 Cada plataforma tiene un proveedor independiente y comparte el motor local de transcripción. Consulta [flujos, compatibilidad y pruebas](docs/SOCIAL_PROVIDERS.md).
 
+## Archivo local
+
+Selecciona la opción 5 y elige un archivo de audio o video (MP4, MKV, MOV, WAV, MP3, FLAC, M4A y otros formatos reconocidos por FFmpeg). Se requiere una pista de audio. Cancelar el diálogo vuelve al menú sin crear trabajos.
+
+- No realiza descargas ni inicia sesiones de navegador.
+- Conserva el original intacto y crea una copia verificada en `output/NNN_local_.../source.ext`.
+- Genera MP3 permanente, excepto si el archivo ya es MP3, y FLAC temporal mono a 16 kHz.
+- Usa la configuración y motor Faster Whisper existentes; guarda TXT, SRT, VTT y metadata.
+- Una misma ruta con idéntico SHA-256 reanuda o reutiliza su trabajo; un archivo modificado genera otro.
+- Requiere Tkinter (incluido normalmente en Python para Windows) y FFmpeg/FFprobe.
+
 ## Instalación
 
 ### Requisitos
@@ -121,7 +134,7 @@ Las versiones de `faster-whisper` y PyAV están fijadas en `requirements.txt` pa
 **En Windows, utiliza preferentemente el lanzador del proyecto:**
 
 ```bat
-cd /d D:\\Descargas\\Transcribe
+cd /d "RUTA_DEL_REPOSITORIO"
 transcribe.cmd
 ```
 
@@ -181,7 +194,7 @@ Los directorios generados en tiempo de ejecución se crean automáticamente y no
 
 ## Trabajos y resultados
 
-Cada nueva URL obtiene un número consecutivo:
+Cada nueva fuente (URL o archivo local) obtiene un número consecutivo:
 
 ```text
 output/
