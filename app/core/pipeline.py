@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.core.audio import ensure_flac, ensure_mp3
 from app.core.jobs import Job, JobStore
+from app.core.local_media import LocalMedia, inspect_local_file
 from app.core.transcribe import transcribe_audio
 from app.providers.base import DownloadedMedia, DownloadedMediaBatch
 from app.providers.instagram import InstagramProvider
@@ -47,17 +48,28 @@ def _relative(job: Job, path: Path) -> str:
 
 
 def process_url(root: Path, provider_name: str, url: str, transcription_name: str) -> Job:
-    root = root.resolve()
-    config = load_config(root)
     provider = PROVIDERS[provider_name]
     provider.validate_url(url)
+    return _process_source(root, provider_name, url, transcription_name, provider=provider)
 
+
+def process_local_file(root: Path, source: Path, transcription_name: str) -> Job:
+    local = inspect_local_file(source)
+    return _process_source(root, "local", local.key, transcription_name, local=local)
+
+
+def _process_source(
+    root: Path, provider_name: str, url: str, transcription_name: str,
+    *, provider=None, local: LocalMedia | None = None,
+) -> Job:
+    root = root.resolve()
+    config = load_config(root)
     store = JobStore(root)
     existing = store.find_by_url(url)
     if existing:
         existing_job = store.load(int(existing["number"]))
         if existing_job.metadata.get("status") == "completed":
-            print(f"Esta URL ya está completada como trabajo #{existing_job.number:03d}.")
+            print(f"Esta fuente ya está completada como trabajo #{existing_job.number:03d}.")
             return existing_job
         print(f"Reanudando trabajo #{existing_job.number:03d}...")
         job = existing_job
@@ -68,20 +80,30 @@ def process_url(root: Path, provider_name: str, url: str, transcription_name: st
 
     logger = setup_logger(root, job.number)
     try:
-        job.metadata["status"] = "downloading"
+        job.metadata["status"] = "importing" if local else "downloading"
         job.metadata["error"] = None
         store.save(job)
 
-        downloaded = provider.download(root, job.directory, url, config, logger)
+        if local:
+            print("[1/5] Archivo local validado.")
+            print("[2/5] Preparando copia del archivo...")
+            downloaded = local.snapshot(job.directory)
+        else:
+            downloaded = provider.download(root, job.directory, url, config, logger)
         is_batch = isinstance(downloaded, DownloadedMediaBatch)
         items = downloaded.items if is_batch else [downloaded]
         if not items:
-            raise RuntimeError("La fuente no entregó videos para transcribir")
+            raise RuntimeError("La fuente no entregó archivos para transcribir")
         media = items[0]
         job.metadata["title"] = downloaded.title
         job.metadata["duration"] = media.duration
         job.metadata["source_id"] = media.source_id
-        job.metadata["files"]["video"] = _relative(job, media.video_path)
+        if local:
+            job.metadata["files"]["source"] = _relative(job, media.video_path)
+            job.metadata["source_sha256"] = local.digest
+            job.metadata["files"]["video"] = _relative(job, media.video_path) if local.has_video else None
+        else:
+            job.metadata["files"]["video"] = _relative(job, media.video_path)
         job.metadata["status"] = "downloaded"
         job = store.finalize_directory_name(job, downloaded.title)
         store.save(job)
@@ -91,13 +113,16 @@ def process_url(root: Path, provider_name: str, url: str, transcription_name: st
         for i, item in enumerate(items, start=1):
             video = job.directory / item.video_path.name
             if not video.is_file() or not video.stat().st_size:
-                raise RuntimeError(f"No se encontró el video {i} después de renombrar el trabajo")
+                raise RuntimeError(f"No se encontró el archivo {i} después de renombrar el trabajo")
             suffix = f"_{i:02d}" if is_batch and len(items) > 1 else ""
             name = f"{transcription_name}{suffix}"
             mp3 = job.directory / (f"audio{suffix}.mp3")
             flac = temp_dir / (f"audio{suffix}.flac")
             print(f"[3/5] Generando MP3{suffix}...")
-            mp3 = ensure_mp3(video, mp3)
+            if local and video.suffix.lower() == ".mp3":
+                mp3 = video  # The verified snapshot is already MP3; avoid lossy re-encoding.
+            else:
+                mp3 = ensure_mp3(video, mp3)
             if i == 1:
                 job.metadata["files"]["audio"] = _relative(job, mp3)
             job.metadata["status"] = "audio_ready"
@@ -110,9 +135,12 @@ def process_url(root: Path, provider_name: str, url: str, transcription_name: st
             if i == 1:
                 job.metadata["files"].update(output_files)
             completed_items.append({
-                "source_id": item.source_id, "video": _relative(job, video),
+                "source_id": item.source_id,
+                "video": _relative(job, video) if not local or local.has_video else None,
                 "audio": _relative(job, mp3), **output_files,
             })
+            if local:
+                completed_items[-1]["source"] = _relative(job, video)
             job.metadata["items"] = completed_items
             job.metadata["transcription"] = {
                 "name": result["name"], "model": result["model"],
