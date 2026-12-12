@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from pathlib import Path
 
 from app.core.audio import ensure_flac, ensure_mp3
 from app.core.jobs import Job, JobStore
 from app.core.local_media import LocalMedia, inspect_local_file
-from app.core.transcribe import transcribe_audio
+from app.core.transcribe import _safe_output_stem, transcribe_audio
 from app.providers.base import DownloadedMedia, DownloadedMediaBatch
 from app.providers.instagram import InstagramProvider
 from app.providers.tiktok import TikTokProvider
@@ -47,19 +48,40 @@ def _relative(job: Job, path: Path) -> str:
     return path.resolve().relative_to(job.directory.resolve()).as_posix()
 
 
-def process_url(root: Path, provider_name: str, url: str, transcription_name: str) -> Job:
+def _resolve_name(requested: str | None, title: str | None, source_id: str | None,
+                  provider: str, number: int, item_count: int) -> str:
+    # Reserve space for batch suffixes so truncation cannot merge two outputs.
+    suffix_length = len(f"_{item_count:02d}") if item_count > 1 else 0
+    max_length = 80 - suffix_length
+    fallback = f"{provider}_{source_id or number}"
+    fallback = _safe_output_stem(fallback, f"{provider}_{number}", max_length)
+    candidate = (requested or "").strip()
+    if not candidate:
+        candidate = (title or "").strip()
+        if candidate.lower() in {"", "sin título", "untitled", "video", "media", "source"} or re.fullmatch(r"source_\d+_.+", candidate, re.I):
+            candidate = fallback
+    name = _safe_output_stem(candidate, fallback, max_length)
+    # Windows reserves these basenames even when they have an extension.
+    if re.match(r"^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)", name, re.I):
+        name = "_" + name[:max_length - 1]
+    return name
+
+
+def process_url(root: Path, provider_name: str, url: str, transcription_name: str | None = None) -> Job:
     provider = PROVIDERS[provider_name]
     provider.validate_url(url)
     return _process_source(root, provider_name, url, transcription_name, provider=provider)
 
 
 def process_local_file(root: Path, source: Path, transcription_name: str) -> Job:
+    if not transcription_name or not transcription_name.strip():
+        raise ValueError("El nombre es obligatorio para un archivo local.")
     local = inspect_local_file(source)
     return _process_source(root, "local", local.key, transcription_name, local=local)
 
 
 def _process_source(
-    root: Path, provider_name: str, url: str, transcription_name: str,
+    root: Path, provider_name: str, url: str, transcription_name: str | None,
     *, provider=None, local: LocalMedia | None = None,
 ) -> Job:
     root = root.resolve()
@@ -73,10 +95,26 @@ def _process_source(
             return existing_job
         print(f"Reanudando trabajo #{existing_job.number:03d}...")
         job = existing_job
-        job.metadata.setdefault("transcription", {})["name"] = transcription_name
-        store.save(job)
     else:
         job = store.create(provider_name, url, transcription_name)
+
+    # Keep the original decision across retries, including after a partial batch.
+    naming = job.metadata.get("naming")
+    if not isinstance(naming, dict):
+        requested = (transcription_name or "").strip() or None
+        # An older unfinished job has no naming record. An empty response
+        # retains its previous name when available rather than discarding it.
+        if existing and requested is None:
+            previous = job.metadata.get("transcription", {}).get("name")
+            if previous and job.metadata.get("items"):
+                previous = re.sub(r"_\d{2,}$", "", previous) if len(job.metadata["items"]) > 1 else previous
+            requested = previous or None
+        naming = {"mode": "custom" if requested else "automatic",
+                  "requested": requested, "resolved": None}
+        job.metadata["naming"] = naming
+    elif existing:
+        print("Se conserva el nombre del trabajo original al reanudarlo.")
+    store.save(job)
 
     logger = setup_logger(root, job.number)
     try:
@@ -105,11 +143,14 @@ def _process_source(
         else:
             job.metadata["files"]["video"] = _relative(job, media.video_path)
         job.metadata["status"] = "downloaded"
-        # Instagram often supplies a generic title ("Video by ..."). Use the
-        # user's transcription name for its folder, preserving the source title
-        # in metadata and leaving other providers' naming unchanged.
-        directory_title = transcription_name if provider_name == "instagram" else downloaded.title
-        job = store.finalize_directory_name(job, directory_title)
+        resolved_name = naming.get("resolved")
+        if not resolved_name:
+            resolved_name = _resolve_name(naming.get("requested"), downloaded.title,
+                                          media.source_id, provider_name, job.number, len(items))
+            naming["resolved"] = resolved_name
+        print(f"      Nombre: {resolved_name}")
+        job.metadata.setdefault("transcription", {})["name"] = resolved_name
+        job = store.finalize_directory_name(job, resolved_name)
         store.save(job)
 
         temp_dir = root / "temp" / f"{job.number:03d}"
@@ -119,7 +160,7 @@ def _process_source(
             if not video.is_file() or not video.stat().st_size:
                 raise RuntimeError(f"No se encontró el archivo {i} después de renombrar el trabajo")
             suffix = f"_{i:02d}" if is_batch and len(items) > 1 else ""
-            name = f"{transcription_name}{suffix}"
+            name = f"{resolved_name}{suffix}"
             mp3 = job.directory / (f"audio{suffix}.mp3")
             flac = temp_dir / (f"audio{suffix}.flac")
             print(f"[3/5] Generando MP3{suffix}...")
@@ -147,7 +188,7 @@ def _process_source(
                 completed_items[-1]["source"] = _relative(job, video)
             job.metadata["items"] = completed_items
             job.metadata["transcription"] = {
-                "name": result["name"], "model": result["model"],
+                "name": resolved_name, "model": result["model"],
                 "language": result["language"], "device": result["device"],
                 "compute_type": result["compute_type"],
             }
