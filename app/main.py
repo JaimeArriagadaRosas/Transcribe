@@ -19,7 +19,9 @@ def _read_url(label: str) -> str:
     return value
 
 
-def _read_transcription_name() -> str:
+def _read_transcription_name(allow_automatic: bool = False) -> str:
+    if allow_automatic:
+        return input("Nombre de la transcripción (Enter para nombre automático): ").strip()
     while True:
         value = input("Nombre de la transcripción: ").strip()
         if value:
@@ -30,7 +32,7 @@ def _read_transcription_name() -> str:
 def _process(provider: str) -> None:
     print(f"\n---------------- {provider.upper()} ----------------")
     url = _read_url("Pega la URL: ")
-    transcription_name = _read_transcription_name()
+    transcription_name = _read_transcription_name(allow_automatic=True)
     try:
         process_url(_root(), provider, url, transcription_name)
     except KeyboardInterrupt:
