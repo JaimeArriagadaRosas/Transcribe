@@ -214,7 +214,7 @@ audio.mp3
 metadata.json
 ```
 
-El nombre solicitado al iniciar el trabajo se utiliza como base para los archivos de transcripción. Los caracteres no válidos para nombres de archivo se reemplazan automáticamente.
+El nombre solicitado al iniciar el trabajo se utiliza como base para los archivos de transcripción. En Instagram también determina el nombre de la carpeta (`NNN_instagram_<NOMBRE>`), en lugar del título automático de la publicación. El título original permanece en `metadata.json`. Los caracteres no válidos para nombres de archivo se reemplazan automáticamente. Las carpetas de trabajos completados anteriormente no se renombran.
 
 El archivo global:
 
