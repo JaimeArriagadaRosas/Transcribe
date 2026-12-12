@@ -105,7 +105,11 @@ def _process_source(
         else:
             job.metadata["files"]["video"] = _relative(job, media.video_path)
         job.metadata["status"] = "downloaded"
-        job = store.finalize_directory_name(job, downloaded.title)
+        # Instagram often supplies a generic title ("Video by ..."). Use the
+        # user's transcription name for its folder, preserving the source title
+        # in metadata and leaving other providers' naming unchanged.
+        directory_title = transcription_name if provider_name == "instagram" else downloaded.title
+        job = store.finalize_directory_name(job, directory_title)
         store.save(job)
 
         temp_dir = root / "temp" / f"{job.number:03d}"
