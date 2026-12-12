@@ -160,7 +160,7 @@ def _process_source(
             except OSError:
                 pass
         print("[5/5] Guardando resultados...")
-        print(f"✓ Trabajo #{job.number:03d} completado")
+        print(f"[OK] Trabajo #{job.number:03d} completado")
         print(f"  {job.directory.relative_to(root)}")
         return job
     except KeyboardInterrupt:
