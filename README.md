@@ -44,6 +44,8 @@ TXT + SRT + VTT
 
 Para Zoom, YouTube, TikTok e Instagram se solicita una URL y aparece `Nombre de la transcripción (Enter para nombre automático)`. Escribe un nombre personalizado o pulsa Enter para usar el título del contenido. Para archivos locales, el nombre sigue siendo obligatorio después de elegir el medio.
 
+En una consola interactiva, la pantalla se limpia al abrir el menú y al seleccionar un trabajo. Al finalizar o cancelar un trabajo, o si ocurre un error, pulsa Enter para volver al menú; así puedes leer el resultado antes de que se limpie la pantalla.
+
 ## Zoom
 
 Pega una URL de grabación:
